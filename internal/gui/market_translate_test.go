@@ -171,6 +171,31 @@ func TestMarketTranslatedWithThePickedModel(t *testing.T) {
 }
 
 // translateYes is the user's yes where the listings ask (TranslateOK).
+// The automatic model comes from a file that can't always be read. A
+// read that fails isn't "no model": the route fails, and the model is
+// asked nothing, where the listings wait for the user's answer.
+func TestListingsRouteFailsOnAnUnreadableAutomaticModel(t *testing.T) {
+	up := &translateUp{stop: "end_turn"}
+	up.serve(t)
+	pickTranslate(t, "")
+	breakTranslateState(t)
+	rec := httptest.NewRecorder()
+	Handler(nil, nil).ServeHTTP(rec, httptest.NewRequest("POST", "/api/library/market/translate",
+		strings.NewReader(`{"lang":"zh","items":[{"name":"pdf","text":"Reads PDFs."}]}`)))
+	var out struct {
+		Error string
+		Texts []string
+		Ask   *struct{ Model string }
+	}
+	json.Unmarshal(rec.Body.Bytes(), &out)
+	if rec.Code != http.StatusBadRequest || out.Error == "" || len(out.Texts) != 0 || out.Ask != nil {
+		t.Fatalf("an automatic model that can't be read: %d %s, want 400 and the error, no texts and no model named", rec.Code, rec.Body)
+	}
+	if asks, _ := up.take(); len(asks) != 0 {
+		t.Errorf("asked %q, want nothing", asks)
+	}
+}
+
 func translateYes(t *testing.T) {
 	t.Helper()
 	st := settings.Load()

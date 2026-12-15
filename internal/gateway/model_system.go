@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 	"strings"
@@ -90,7 +91,25 @@ func magpiesOwnAsk(r *http.Request) bool {
 	if ctx.Value(titleCheckKey{}) != nil {
 		return true // a title, in the shape it is read in
 	}
+	if on, _ := ctx.Value(ownTextKey{}).(bool); on {
+		return true // a text shown as it comes back (NoModelSystem)
+	}
 	return r.UserAgent() == RouterAgent // the router's classifier
+}
+
+// ownTextKey marks a request magpie asks of its own from outside the
+// gateway's handlers, whose reply is shown as it comes back.
+type ownTextKey struct{}
+
+// NoModelSystem is ctx for one of magpie's own asks made from outside the
+// gateway's own handlers (a skill file's translation, sent from the GUI),
+// whose reply is shown as it comes back: the gateway adds neither a
+// model's own system prompt nor the concise rule to it, since either can
+// change a text that has to come back whole (magpiesOwnAsk). It marks
+// nothing else: the request is masked, run through the agent middleware
+// and counted as magpie's other own asks are.
+func NoModelSystem(ctx context.Context) context.Context {
+	return context.WithValue(ctx, ownTextKey{}, true)
 }
 
 // addSystem is body, in from's API, with text added after its system

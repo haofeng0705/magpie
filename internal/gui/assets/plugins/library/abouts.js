@@ -139,6 +139,8 @@
       asked.delete(s.lang + "\0" + s.text);
       want(p);
     }
+    // a skill's sheet asks for its file again (client.js, viewSkill)
+    window.translateSheetAgain?.();
   }
 
   async function answer(yes) {
@@ -154,20 +156,23 @@
     else drawLines();
   }
 
-  // the line a page puts by its listings, one for each place (key): drawn
-  // again each time it is asked for, hidden while nothing is asked
-  function translateAskLine(key) {
+  // the line a page puts by its listings, one for each place (key), asking
+  // its own question (q: the key of its text; the listings' unless given):
+  // drawn again each time it is asked for, hidden while nothing is asked
+  const LISTINGS_ASK = "Translate the descriptions into this language with {model}?";
+  function translateAskLine(key, q = LISTINGS_ASK) {
     let l = lines.get(key);
-    if (!l) lines.set(key, (l = el("div", "tr-ask")));
+    if (!l) lines.set(key, (l = { line: el("div", "tr-ask"), q }));
     drawLine(l);
-    return l;
+    return l.line;
   }
   function drawLines() {
     for (const l of lines.values()) drawLine(l);
   }
   function drawLine(l) {
-    l.hidden = !asking || locale === "en";
-    if (l.hidden) return l.replaceChildren();
+    const { line, q } = l;
+    line.hidden = !asking || locale === "en";
+    if (line.hidden) return line.replaceChildren();
     const m = asking.model.split("/").slice(1).join("/") || asking.model;
     const b = (name, yes) => {
       const x = el("button", "link", t(name));
@@ -176,10 +181,15 @@
       x.onclick = () => answer(yes);
       return x;
     };
-    l.replaceChildren(el("span", "tr-ask-q", t("Translate the descriptions into this language with {model}?", { model: m })), b("Translate", true), b("Keep as written", false));
+    line.replaceChildren(el("span", "tr-ask-q", t(q, { model: m })), b("Translate", true), b("Keep as written", false));
   }
 
   window.aboutIn = aboutIn;
   window.translateAskLine = translateAskLine;
   window.translateAgain = again;
+  // a skill's sheet's press was left for the answer, with the model the
+  // route named: its line asks, as the listings' do
+  window.translateAsked = (model) => {
+    if (asking?.model !== model) { asking = { model }; drawLines(); }
+  };
 })();

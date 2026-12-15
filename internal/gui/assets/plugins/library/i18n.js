@@ -2,6 +2,11 @@
 // kernel adds them to i18n.js's (magpie.strings).
 magpie.strings({
   zh: {
+    "Translating…": "正在翻译…",
+    "Translate this file into this language with {model}?": "要用 {model} 把这个文件翻译成简体中文吗？",
+    "This file could not be translated.": "无法翻译此文件。",
+    "Nothing in this file needs translating.": "此文件中没有需要翻译的内容。",
+    "No model is set for translation. Pick one in {where}.": "未设置用于翻译的模型。请在 {where} 中选择一个。",
     "Hide {tab}": "隐藏 {tab}",
     "Show {tab}": "显示 {tab}",
     "{name} hidden. Right-click a section to show it again": "已隐藏 {name}。右键点按任一分区可以重新显示",
@@ -1583,6 +1588,11 @@ magpie.strings({
     "updates / day": "次/天",
   },
   "zh-TW": {
+    "Translating…": "正在翻譯…",
+    "Translate this file into this language with {model}?": "要用 {model} 把這個檔案翻譯成繁體中文嗎？",
+    "This file could not be translated.": "無法翻譯此檔案。",
+    "Nothing in this file needs translating.": "此檔案中沒有需要翻譯的內容。",
+    "No model is set for translation. Pick one in {where}.": "尚未設定用於翻譯的模型。請在 {where} 中選擇一個。",
     "Hide {tab}": "隱藏 {tab}",
     "Show {tab}": "顯示 {tab}",
     "{name} hidden. Right-click a section to show it again": "已隱藏 {name}。在任一分區上按右鍵可以重新顯示",
@@ -3164,6 +3174,11 @@ magpie.strings({
     "updates / day": "次/天",
   },
   ja: {
+    "Translating…": "翻訳中…",
+    "Translate this file into this language with {model}?": "{model} でこのファイルを日本語に翻訳しますか？",
+    "This file could not be translated.": "このファイルは翻訳できませんでした。",
+    "Nothing in this file needs translating.": "このファイルには翻訳する内容がありません。",
+    "No model is set for translation. Pick one in {where}.": "翻訳用のモデルが設定されていません。{where} で選択してください。",
     "Hide {tab}": "{tab} を非表示",
     "Show {tab}": "{tab} を表示",
     "{name} hidden. Right-click a section to show it again": "{name} を非表示にしました。セクションを右クリックすると再表示できます",
@@ -4745,6 +4760,11 @@ magpie.strings({
     "updates / day": "回/日",
   },
   de: {
+    "Translating…": "Wird übersetzt…",
+    "Translate this file into this language with {model}?": "Diese Datei mit {model} ins Deutsche übersetzen?",
+    "This file could not be translated.": "Diese Datei konnte nicht übersetzt werden.",
+    "Nothing in this file needs translating.": "In dieser Datei gibt es nichts zu übersetzen.",
+    "No model is set for translation. Pick one in {where}.": "Für die Übersetzung ist kein Modell festgelegt. Eines unter {where} wählen.",
     "Hide {tab}": "{tab} ausblenden",
     "Show {tab}": "{tab} einblenden",
     "{name} hidden. Right-click a section to show it again": "{name} ausgeblendet. Ein Rechtsklick auf einen Bereich blendet ihn wieder ein",
@@ -6326,6 +6346,11 @@ magpie.strings({
     "updates / day": "/ Tag",
   },
   ko: {
+    "Translating…": "번역 중…",
+    "Translate this file into this language with {model}?": "{model} 모델로 이 파일을 한국어로 번역할까요?",
+    "This file could not be translated.": "이 파일을 번역하지 못했어요.",
+    "Nothing in this file needs translating.": "이 파일에는 번역할 내용이 없어요.",
+    "No model is set for translation. Pick one in {where}.": "번역에 쓸 모델이 설정되지 않았어요. {where}에서 선택해 주세요.",
     "Hide {tab}": "{tab} 숨기기",
     "Show {tab}": "{tab} 표시",
     "{name} hidden. Right-click a section to show it again": "{name} 섹션을 숨겼어요. 섹션을 오른쪽 클릭하면 다시 표시할 수 있어요",

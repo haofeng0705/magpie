@@ -26,6 +26,26 @@ func translateAbout(ctx context.Context, system, user string) (string, error) {
 	return completeAs(served.Load(), gateway.OwnAgent, gateway.TranslateAgent, ctx, m, "", system, user)
 }
 
+// translateSkill translates a skill's file for the Translate control of
+// its sheet (library.TranslateSkillFile), with the model the
+// descriptions are translated with, asked as magpie's own ask too. The
+// answer says whether the model's reply was cut at its length, so a file
+// is shown translated whole or not at all.
+func translateSkill(ctx context.Context, system, user string) (text string, cut bool, err error) {
+	m, err := translateModel()
+	if err != nil {
+		return "", false, err
+	}
+	if m == "" {
+		return "", false, library.ErrNoModel
+	}
+	// asked without the model's own system prompt and the concise rule,
+	// either of which can change a text that has to come back whole
+	ctx = gateway.NoModelSystem(ctx)
+	text, stop, err := completeAsStop(served.Load(), gateway.OwnAgent, gateway.TranslateAgent, ctx, m, "", system, user)
+	return text, err == nil && stop == "max_tokens", err
+}
+
 // translateModel is the model the market's descriptions are translated
 // with, so the user picks it: the one picked for it in Settings › Models
 // (settings.Translate, Timzevk on X), "" when that is off, else
@@ -93,4 +113,7 @@ func pickFound(m string) bool {
 	return ok
 }
 
-func init() { library.SetTranslator(translateAbout) }
+func init() {
+	library.SetTranslator(translateAbout)
+	library.SetFileTranslator(translateSkill)
+}

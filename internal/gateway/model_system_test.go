@@ -126,6 +126,9 @@ func TestModelSystemNotOnMagpiesOwnAsks(t *testing.T) {
 	if !magpiesOwnAsk(r.WithContext(ownAsk(r.Context()))) {
 		t.Error("search and vision stand-ins are sent it")
 	}
+	if got := withModelSystem(r.WithContext(NoModelSystem(r.Context())), p, "sol", provider.Chat, body); string(got) != string(body) {
+		t.Errorf("a file's translation was sent it: %s", got)
+	}
 	if !magpiesOwnAsk(r.WithContext(context.WithValue(r.Context(), titleCheckKey{}, func(string) string { return "" }))) {
 		t.Error("a title is sent it")
 	}

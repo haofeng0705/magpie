@@ -12655,13 +12655,128 @@ magpie.plugin("library", (ctx) => {
     const noteDirty = () => note.trim() !== was;
     const keep = button(t("Save"), "primary", () => save());
     keep.hidden = true;
-    const noteIn = noteBox(was, t("e.g. For the weekly report; the other PDF skill is for forms"), (v) => { note = v; keep.hidden = !!ta || !noteDirty(); });
+    const noteIn = noteBox(was, t("e.g. For the weekly report; the other PDF skill is for forms"), (v) => { note = v; keep.hidden = !!ta || !noteDirty(); trDraw(); });
     const noteRow = el("div", "lib-skillnote");
     noteRow.append(...field(t("Note"), noteIn, noteHint()));
     const check = el("div", "lib-scanbox");
     const src = skillSource(s);
     if (src) src.classList.add("lib-skillsrc");
-    ed.append(head, ...src ? [src] : [], noteRow, check, body, bar);
+    // the file in the GUI's language, for the Translate control of the bar
+    // (/api/library/skills/translate, library.TranslateSkillFile): shown
+    // where the saved file is read, under a line that says a model
+    // translated it; the file itself is not replaced. cur.text, the text
+    // box and what Save sends stay the file as it is written, and
+    // nothing of a translation is kept on disk. trHad holds what came
+    // back for this sheet alone, by language and text, for a second
+    // press on the same file.
+    const markdown = (f) => /\.(md|markdown)$/i.test(f || "");
+    // the languages the library translates into (library.translateLangs;
+    // TestSkillFilePageOffersEveryLanguage)
+    const trLangs = new Set(["zh", "zh-TW", "ja", "de", "ko"]);
+    const trHad = new Map();
+    let trView = false, trErr = false, trAsk = null, trCtl = null, trNote = null;
+    // the line over the file: a model translated it, it couldn't be
+    // translated, or nothing and no model to translate it with (the last
+    // two keep the file as written and Translate offered)
+    const trLine = el("div", "lib-tr-line");
+    trLine.hidden = true;
+    const where = () => [t("Settings"), t("Models"), t("Advanced"), t("Translation")].join(" › ");
+    const trSaid = () => {
+      const plain = trNote === "none" ? t("Nothing in this file needs translating.")
+        : trNote === "nomodel" ? t("No model is set for translation. Pick one in {where}.", { where: where() })
+        : trView ? t("Translated by a model. {where} turns it off.", { where: where() })
+        : t("This file could not be translated.");
+      trLine.classList.toggle("err", !trView && !trNote);
+      trLine.textContent = plain;
+      if (trView) trLine.dataset.translated = ""; else delete trLine.dataset.translated;
+      trLine.hidden = false;
+    };
+    // offered for a Markdown file, in a language the library translates
+    // into, with translation not turned off in Settings, while the sheet
+    // shows the saved file
+    const trAble = () => markdown(cur?.file) && trLangs.has(locale) && prefs?.translate !== "off";
+    // the file's translation is shown where the saved file is read, under a
+    // line that says a model translated it: Original brings the file back,
+    // and the file as written is what Edit, Save and the page send
+    const trBtn = button(t("Translate"), "lib-tr", () => translate());
+    trBtn.type = "button";
+    const trDraw = () => {
+      // while the sheet shows the saved file: not editing, no unsaved note
+      const on = !!cur && trAble();
+      const own = !!trCtl || trView; // the file's translation, or its wait
+      trBtn.hidden = !on || !(own || (!ta && !noteDirty()));
+      trBtn.disabled = !!trCtl;
+      trBtn.textContent = trCtl ? t("Translating…") : trView ? t("Original") : t("Translate");
+    };
+    // the translation on its way is abandoned: the model ask is stopped
+    // with the request (the gateway ends it with the context)
+    const trStop = () => { if (trCtl) trCtl.abort(); trCtl = null; trAsk = null; };
+    // a translation's view is dropped: the file as written is shown
+    const trDrop = () => { trStop(); trView = trErr = false; trNote = null; trLine.hidden = true; delete trLine.dataset.translated; };
+    // a sheet closed or replaced under a translation on its way
+    const trWatch = () => {
+      if (!ed.isConnected) { trStop(); trDraw(); return; }
+      if (trCtl) requestAnimationFrame(trWatch);
+    };
+    const translate = async () => {
+      if (trCtl || !trAble()) return;
+      if (trView) { // Original: the file as it is written again
+        trView = false;
+        trLine.hidden = true;
+        delete trLine.dataset.translated;
+        return show();
+      }
+      const f = cur.file, text = cur.text, lang = locale;
+      const had = trHad.get(lang + "\0" + text);
+      if (!had) {
+        const ctl = new AbortController();
+        trCtl = ctl;
+        trErr = false;
+        trNote = null;
+        trLine.hidden = true;
+        trDraw();
+        requestAnimationFrame(trWatch);
+        let r = null;
+        try {
+          r = await api("library/skills/translate", { name: s.name, file: f, lang }, undefined, ctl.signal);
+        } catch {}
+        if (trCtl !== ctl) return; // abandoned since
+        trCtl = null;
+        // not answered where the listings ask (abouts.js): the question
+        // is shown under the note, and the press is made again once it is
+        if (r?.ask?.model) { trAsk = r.ask.model; window.translateAsked?.(r.ask.model); return trDraw(); }
+        // a file with nothing to translate (code, marks and blank lines)
+        // comes back as written: nothing failed, and nothing was asked
+        // for; so does a sheet with no model to translate with
+        if (typeof r?.text === "string" && lf(r.text) === lf(text)) { trNote = "none"; trSaid(); return trDraw(); }
+        if (r?.nomodel === true) { trNote = "nomodel"; trSaid(); return trDraw(); }
+        if (typeof r?.text !== "string" || !r.text.trim()) { trErr = true; trSaid(); return trDraw(); }
+        trHad.set(lang + "\0" + text, r.text);
+      }
+      trErr = false;
+      trNote = null;
+      trView = true;
+      trSaid();
+      trDraw();
+      show();
+    };
+    // answered where the listings asked (abouts.js), or picked in
+    // Settings: what the sheet shows is read again, and asked again if
+    // its own press was left waiting for the answer. A sheet that was
+    // closed (or replaced) sends nothing, and one whose text box is open
+    // stays as it is: reading the file again would replace what was typed
+    window.translateSheetAgain = () => {
+      if (!ed.isConnected || ta) return;
+      const ask = trAsk;
+      trDrop();
+      show();
+      if (ask) translate();
+    };
+    const trFile = () => ({ ...cur, text: trView ? trHad.get(locale + "\0" + cur.text) || cur.text : cur.text });
+    // the question of the sheet's own, in the listings' line (abouts.js),
+    // hidden while nothing is asked
+    const trAskLine = window.translateAskLine?.("lib-skill", "Translate this file into this language with {model}?");
+    ed.append(head, ...src ? [src] : [], noteRow, check, ...(trAskLine ? [trAskLine] : []), trLine, body, bar);
     let cur = null, ta = null;
     const lf = (x) => x.replace(/\r\n?/g, "\n");
     const fileDirty = () => !!(ta && cur && ta.value !== lf(cur.text));
@@ -12671,9 +12786,11 @@ magpie.plugin("library", (ctx) => {
       if (!(await change("skills/note", { name: s.name, note }, t("{name} saved", { name: s.name })))) return false;
       was = note = note.trim();
       keep.hidden = true;
+      trDraw();
       return true;
     };
     const read = async (f) => {
+      trDrop();
       body.replaceChildren(el("pre", "lib-md", "…"));
       try {
         cur = await api("library/skill?name=" + encodeURIComponent(s.name) + (f ? "&file=" + encodeURIComponent(f) : ""));
@@ -12700,13 +12817,20 @@ magpie.plugin("library", (ctx) => {
       ta = null;
       pick.hidden = !(cur.files?.length > 1);
       pick.replaceChildren(el("span", "", cur.file), svg(CHEV, 10, 1.7));
-      body.replaceChildren(rendered(cur));
-      const where = el("span", "note");
+      trView = trView && !!cur && markdown(cur.file) && !!trHad.get(locale + "\0" + cur.text);
+      trLine.hidden = !trView && !trErr && !trNote;
+      if (trView || trErr || trNote) trSaid();
+      body.replaceChildren(rendered(trFile()));
+      // the path's holder takes the room the other controls leave
+      const where = el("span", "note lib-pathhold");
       where.append(pathLink(cur.path));
       keep.hidden = !noteDirty();
-      bar.replaceChildren(removeIt(), where, el("span", "grow"), button(t("Edit"), "", edit), button(t("Close"), "", closeLibModal), keep);
+      bar.replaceChildren(removeIt(), where, trBtn, button(t("Edit"), "", edit), button(t("Close"), "", closeLibModal), keep);
+      trDraw();
     };
+    // Edit works on the file as it is written: the sheet shows it again
     const edit = () => {
+      trDrop();
       ta = el("textarea", "lib-text lib-skilltext");
       ta.spellcheck = false;
       ta.value = lf(cur.text);
@@ -12725,12 +12849,16 @@ magpie.plugin("library", (ctx) => {
     const save = async () => {
       if (!(await saveNote()) || !ta) return;
       if (!fileDirty()) return show();
+      trDraw();
       const f = cur.file;
       if (await change("skills/save", { name: s.name, file: f, text: ta.value, was: cur.text }, t("{name} saved", { name: f }))) {
         ta = null;
         read(f);
       }
     };
+    // the setting isn't read yet when the sheet opens first: the control
+    // is offered or left out once it is
+    if (!prefs) loadSettings().then(() => { if (ed.isConnected) trDraw(); }, () => {});
     openLib(ed);
     read(file);
     withCheck((c) => c.viewSection(s.name, check, { open: (f) => swap(f), remove: () => confirmRemoveSkill(s) }));

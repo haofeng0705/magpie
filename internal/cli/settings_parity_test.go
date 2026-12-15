@@ -502,6 +502,7 @@ var notYet = map[string]string{
 	"GET /api/library/check/servers":             L,  // library.go: the MCP server check's findings; no command yet
 	"POST /api/library/check/market-server":      L,  // library.go: a market MCP server's check before it is added
 	"POST /api/library/market/translate":         L,  // library.go: Discover's descriptions in the GUI's language
+	"POST /api/library/skills/translate":         L,  // library.go: a skill's file in the GUI's language
 	"POST /api/library/mcp-account":              L,  // library.go
 	"POST /api/library/mcp-icon":                 W,  // library.go: the picture comes from the window's file picker
 	"POST /api/library/mcp-signin":               L,  // library.go

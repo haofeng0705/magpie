@@ -428,15 +428,75 @@ func libraryRoutes(mux *http.ServeMux, w Windows) {
 		if translateAsks() {
 			// not asked yet: shown as written, and the page asks whether
 			// to translate them with the model it would be (none: nothing
-			// to ask)
+			// to ask). A model that can't be read isn't none: the ask
+			// fails, and nothing is sent
 			out := map[string]any{"texts": make([]string, len(in.Items))}
-			if m, _ := translateAuto(); m != "" {
+			m, err := translateAuto()
+			if err != nil {
+				fail(rw, err)
+				return
+			}
+			if m != "" {
 				out["ask"] = map[string]string{"model": m}
 			}
 			writeJSON(rw, out)
 			return
 		}
 		writeJSON(rw, map[string]any{"texts": library.TranslateAbouts(r.Context(), in.Lang, in.Items)})
+	})
+	// a skill's file in the GUI's language, for the Translate control of
+	// its sheet (library.TranslateSkillFile): the page sends the skill's
+	// name, the file and the language, never the text. Off in Settings, or
+	// a language nothing is translated into: the file as written. Not
+	// answered yet where the listings ask: the file as written, and the
+	// model the page asks about (none: nothing to ask). With no model to
+	// translate with (nothing picked, no yes given and no automatic model;
+	// or a yes given and still no model): {"text": "", "nomodel": true},
+	// and the model is asked nothing.
+	mux.HandleFunc("POST /api/library/skills/translate", func(rw http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Name string
+			File string
+			Lang string
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(rw, r.Body, 1<<10)).Decode(&in); err != nil {
+			fail(rw, err)
+			return
+		}
+		if translateOff() {
+			// turned off in Settings: shown as written
+			writeJSON(rw, map[string]any{"text": ""})
+			return
+		}
+		if translateAsks() {
+			// not answered yet: shown as written, and the page asks
+			// whether to translate it with the model it would be
+			// (none: nothing to ask). A model that can't be read isn't
+			// none: the ask fails, and nothing is sent
+			out := map[string]any{"text": ""}
+			m, err := translateAuto()
+			if err != nil {
+				fail(rw, err)
+				return
+			}
+			if m != "" {
+				out["ask"] = map[string]string{"model": m}
+			} else {
+				out["nomodel"] = true
+			}
+			writeJSON(rw, out)
+			return
+		}
+		text, err := library.TranslateSkillFile(r.Context(), in.Name, in.File, in.Lang)
+		if errors.Is(err, library.ErrNoModel) {
+			writeJSON(rw, map[string]any{"text": "", "nomodel": true})
+			return
+		}
+		if err != nil {
+			fail(rw, err)
+			return
+		}
+		writeJSON(rw, map[string]any{"text": text})
 	})
 	mux.HandleFunc("GET /api/library/icon", func(rw http.ResponseWriter, r *http.Request) {
 		b, ct, err := library.Icon(r.URL.Query().Get("u"))

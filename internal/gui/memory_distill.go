@@ -155,8 +155,17 @@ func completeVia(gw *gateway.Server, ctx context.Context, model, effort, system,
 // longer than sideWait, is asked once more with thinking off, at
 // distillReplyLimit and temperature 0, where the model can go without.
 func completeAs(gw *gateway.Server, agent, ua string, ctx context.Context, model, effort, system, user string) (string, error) {
+	text, _, err := completeAsStop(gw, agent, ua, ctx, model, effort, system, user)
+	return text, err
+}
+
+// completeAsStop is completeAs, telling too how the model's reply ended,
+// in Anthropic's words (askReply): "max_tokens" for one cut at its
+// length, with text in it or without. A caller whose answer is whole or
+// nothing (library.TranslateSkillFile) reads it.
+func completeAsStop(gw *gateway.Server, agent, ua string, ctx context.Context, model, effort, system, user string) (string, string, error) {
 	if gw == nil {
-		return "", errors.New("the gateway isn't served by this magpie")
+		return "", "", errors.New("the gateway isn't served by this magpie")
 	}
 	proto := gw.AskProtocol(model)
 	mode := askLevel
@@ -170,7 +179,7 @@ func completeAs(gw *gateway.Server, agent, ua string, ctx context.Context, model
 	for {
 		body, path, err := askBody(proto, model, distillReplyLimit, system, user)
 		if err != nil {
-			return "", err
+			return "", "", err
 		}
 		switch mode {
 		case askLevel:
@@ -184,7 +193,7 @@ func completeAs(gw *gateway.Server, agent, ua string, ctx context.Context, model
 		if cool {
 			body, err = withTemperature(body, 0)
 			if err != nil {
-				return "", err
+				return "", "", err
 			}
 			// magpie's own temperature, left out where the model
 			// refuses it (gateway.OwnSampling)
@@ -192,7 +201,7 @@ func completeAs(gw *gateway.Server, agent, ua string, ctx context.Context, model
 		}
 		rec, timedOut, err := sendAsk(gw, agent, ua, actx, proto, path, body)
 		if err != nil {
-			return "", err
+			return "", "", err
 		}
 		if !timedOut && rec.Code != http.StatusOK && mode == askOff && gateway.SideOffRefused(rec.Code, rec.Body.Bytes()) {
 			// the model must think: from now on at its least
@@ -201,7 +210,7 @@ func completeAs(gw *gateway.Server, agent, ua string, ctx context.Context, model
 			continue
 		}
 		// what the call gives when it isn't asked again
-		var text string
+		var text, stop string
 		var failed error
 		cut := false
 		switch {
@@ -212,14 +221,13 @@ func completeAs(gw *gateway.Server, agent, ua string, ctx context.Context, model
 			// (cutVoidFailed) rather than passing it on as max_tokens
 			cut, failed = voidCut(rec) != "", askFailed(rec)
 		default:
-			var stop string
 			if text, stop, err = askReply(proto, rec.Body.Bytes()); err != nil {
-				return "", err
+				return "", "", err
 			}
 			cut = stop == "max_tokens" && strings.TrimSpace(text) == ""
 		}
 		if !cut || retried {
-			return text, failed
+			return text, stop, failed
 		}
 		retried = true
 		switch {
@@ -233,7 +241,7 @@ func completeAs(gw *gateway.Server, agent, ua string, ctx context.Context, model
 		default:
 			// slow with thinking off, which says nothing of its thinking,
 			// or a model that can't go without: left for another time
-			return text, failed
+			return text, stop, failed
 		}
 	}
 }
@@ -325,7 +333,9 @@ func askBody(proto provider.Protocol, model string, limit int, system, user stri
 }
 
 // askReply is the text of a reply in proto's API, and its stop reason in
-// Anthropic's words: "max_tokens" for one cut at its length. A Chat
+// Anthropic's words: "max_tokens" for one cut at its length, a reply
+// Anthropic says went past the context window included (the answer is
+// cut as well). A Chat
 // reply's leading block of thinking (<think>…</think>), which a relay
 // passes on as the vendor wrote it, is not its text.
 func askReply(proto provider.Protocol, body []byte) (string, string, error) {
@@ -401,7 +411,11 @@ func askReply(proto provider.Protocol, body []byte) (string, string, error) {
 			b.WriteString(c.Text)
 		}
 	}
-	return b.String(), out.StopReason, nil
+	stop := out.StopReason
+	if stop == "model_context_window_exceeded" {
+		stop = "max_tokens"
+	}
+	return b.String(), stop, nil
 }
 
 // withoutLeadingThought is text without a block of thinking at its head,
